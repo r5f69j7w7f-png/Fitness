@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tam Kas Grubu Antrenman Programı</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0a; --surface: #111111; --card: #161616; --border: #222222;
+    --accent: #e8ff00; --text: #f0f0f0; --muted: #666;
+    --week-a: #1a2a0a; --week-b: #1a0a0a;
+    --week-a-border: #4a8a00; --week-b-border: #8a3000;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; padding:20px; }
+  .noise { position:fixed; inset:0; pointer-events:none; z-index:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E"); opacity:0.4; }
+  .container { max-width:900px; margin:0 auto; position:relative; z-index:1; }
+
+  /* NAV TABS */
+  .nav-tabs { display:flex; gap:2px; margin-bottom:32px; background:var(--surface); padding:4px; border-radius:4px; border:1px solid var(--border); }
+  .nav-tab { flex:1; padding:10px; text-align:center; cursor:pointer; font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--muted); border-radius:2px; transition:all 0.2s; }
+  .nav-tab.active { background:var(--accent); color:#000; }
+  .nav-tab:hover:not(.active) { color:var(--text); }
+
+  .page { display:none; }
+  .page.active { display:block; }
+
+  /* HEADER */
+  header { text-align:center; padding:40px 0 50px; border-bottom:1px solid var(--border); margin-bottom:40px; }
+  .tag { display:inline-block; background:var(--accent); color:#000; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; padding:4px 12px; margin-bottom:16px; }
+  h1 { font-family:'Bebas Neue',sans-serif; font-size:clamp(48px,10vw,96px); line-height:0.9; letter-spacing:2px; margin-bottom:16px; }
+  h1 span { color:var(--accent); }
+  .subtitle { color:var(--muted); font-size:14px; letter-spacing:1px; }
+
+  .legend { display:flex; gap:20px; justify-content:center; margin-bottom:40px; flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  .legend-dot { width:12px; height:12px; border-radius:2px; }
+  .dot-a { background:var(--week-a-border); } .dot-b { background:var(--week-b-border); }
+
+  /* MUSCLE SECTIONS */
+  .muscle-section { margin-bottom:48px; border:1px solid var(--border); border-radius:2px; overflow:hidden; animation:fadeUp 0.5s ease forwards; opacity:0; transform:translateY(20px); }
+  @keyframes fadeUp { to { opacity:1; transform:translateY(0); } }
+  .muscle-section:nth-child(1){animation-delay:0.05s} .muscle-section:nth-child(2){animation-delay:0.1s} .muscle-section:nth-child(3){animation-delay:0.15s} .muscle-section:nth-child(4){animation-delay:0.2s} .muscle-section:nth-child(5){animation-delay:0.25s}
+  .muscle-header { background:var(--card); padding:20px 24px; display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--border); cursor:pointer; user-select:none; }
+  .muscle-icon { width:44px; height:44px; background:var(--accent); color:#000; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+  .muscle-title { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:2px; flex:1; }
+  .muscle-meta { font-size:12px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+  .chevron { color:var(--muted); font-size:18px; transition:transform 0.3s; }
+  .muscle-section.open .chevron { transform:rotate(180deg); }
+  .muscle-body { display:none; }
+  .muscle-section.open .muscle-body { display:block; }
+  .sub-muscles { padding:20px 24px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; gap:8px; }
+  .sub-tag { background:#1a1a1a; border:1px solid var(--border); padding:4px 12px; font-size:12px; color:var(--muted); border-radius:2px; }
+  .sub-tag strong { color:var(--text); font-weight:500; }
+  .weeks { padding:0; }
+  .week-block { padding:20px 24px; border-bottom:1px solid var(--border); }
+  .week-block:last-child { border-bottom:none; }
+  .week-block.week-a { background:var(--week-a); border-left:3px solid var(--week-a-border); }
+  .week-block.week-b { background:var(--week-b); border-left:3px solid var(--week-b-border); }
+  .week-label { font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; margin-bottom:14px; }
+  .week-a .week-label { color:#8dcc00; } .week-b .week-label { color:#ff6b35; }
+  .exercises-grid { display:grid; gap:8px; }
+  .exercise-row { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; background:rgba(0,0,0,0.3); padding:10px 14px; border-radius:2px; transition:background 0.2s; }
+  .exercise-row:hover { background:rgba(0,0,0,0.5); }
+  .ex-link { display:inline-flex; align-items:center; gap:6px; text-decoration:none; color:var(--text); transition:color 0.2s; }
+  .ex-link:hover { color:var(--accent); }
+  .ex-link:hover .yt-icon { opacity:1; transform:scale(1.1); }
+  .yt-icon { display:inline-flex; align-items:center; justify-content:center; width:18px; height:14px; background:#ff0000; border-radius:3px; flex-shrink:0; opacity:0.6; transition:opacity 0.2s,transform 0.2s; }
+  .yt-icon svg { width:8px; height:8px; fill:white; }
+  .ex-name { font-size:14px; font-weight:500; }
+  .ex-target { font-size:11px; color:var(--muted); margin-top:2px; }
+  .ex-sets { font-size:12px; color:var(--muted); text-align:right; white-space:nowrap; }
+  .ex-reps { font-family:'Bebas Neue',sans-serif; font-size:18px; color:var(--accent); text-align:right; white-space:nowrap; min-width:60px; }
+  .week-b .ex-reps { color:#ff6b35; }
+  .yt-hint { text-align:center; padding:8px; font-size:11px; color:var(--muted); background:rgba(255,0,0,0.05); border-bottom:1px solid var(--border); letter-spacing:1px; }
+  .yt-hint span { color:#ff4444; }
+  .tip-box { margin:0 24px 20px; background:rgba(232,255,0,0.05); border:1px solid rgba(232,255,0,0.15); padding:12px 16px; border-radius:2px; }
+  .tip-box p { font-size:12px; color:#aaa; line-height:1.6; }
+  .tip-box strong { color:var(--accent); }
+  .schedule { margin-top:48px; border:1px solid var(--border); border-radius:2px; overflow:hidden; }
+  .schedule-header { background:var(--card); padding:20px 24px; border-bottom:1px solid var(--border); }
+  .schedule-header h2 { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:2px; }
+  .schedule-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); }
+  .day-card { background:var(--surface); padding:20px 16px; text-align:center; }
+  .day-name { font-size:11px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:8px; }
+  .day-muscle { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:1px; color:var(--accent); margin-bottom:4px; }
+  .day-rest .day-muscle { color:var(--muted); }
+  .day-sub { font-size:11px; color:var(--muted); }
+  footer { text-align:center; padding:40px 0; color:var(--muted); font-size:12px; letter-spacing:1px; }
+
+  /* ===== PROGRESS TRACKER ===== */
+  .tracker-header { margin-bottom:32px; }
+  .tracker-header h2 { font-family:'Bebas Neue',sans-serif; font-size:48px; letter-spacing:2px; }
+  .tracker-header h2 span { color:var(--accent); }
+  .tracker-header p { color:var(--muted); font-size:13px; margin-top:8px; }
+
+  /* Date selector */
+  .session-bar { display:flex; gap:12px; align-items:center; margin-bottom:28px; flex-wrap:wrap; }
+  .session-bar label { font-size:12px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+  .session-bar input[type=date], .session-bar select {
+    background:var(--card); border:1px solid var(--border); color:var(--text);
+    padding:8px 14px; font-family:'DM Sans',sans-serif; font-size:13px; border-radius:2px; outline:none;
+  }
+  .session-bar input[type=date]:focus, .session-bar select:focus { border-color:var(--accent); }
+  .btn { padding:9px 20px; border:none; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; border-radius:2px; transition:all 0.2s; }
+  .btn-accent { background:var(--accent); color:#000; }
+  .btn-accent:hover { background:#d4eb00; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--muted); }
+  .btn-ghost:hover { border-color:var(--text); color:var(--text); }
+  .btn-danger { background:transparent; border:1px solid #8a2020; color:#cc4444; }
+  .btn-danger:hover { background:#8a2020; color:#fff; }
+
+  /* Exercise log cards */
+  .log-section-title { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:2px; color:var(--accent); margin:28px 0 12px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+  .log-card { background:var(--card); border:1px solid var(--border); border-radius:2px; margin-bottom:10px; overflow:hidden; }
+  .log-card-header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  .log-card-header:hover { background:rgba(255,255,255,0.03); }
+  .log-ex-name { font-size:14px; font-weight:600; }
+  .log-ex-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .log-pr-badge { font-size:11px; font-weight:700; background:rgba(232,255,0,0.15); color:var(--accent); padding:2px 8px; border-radius:10px; white-space:nowrap; }
+  .log-card-body { padding:0 16px 16px; border-top:1px solid var(--border); display:none; }
+  .log-card.open .log-card-body { display:block; }
+  .sets-table { width:100%; margin:12px 0 16px; border-collapse:collapse; }
+  .sets-table th { font-size:10px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; padding:6px 8px; text-align:left; border-bottom:1px solid var(--border); }
+  .sets-table td { padding:6px 8px; font-size:13px; }
+  .sets-table tr:nth-child(even) td { background:rgba(255,255,255,0.02); }
+  .set-inputs { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .set-inputs input { background:#0a0a0a; border:1px solid var(--border); color:var(--text); padding:7px 10px; font-family:'DM Sans',sans-serif; font-size:13px; width:90px; border-radius:2px; outline:none; }
+  .set-inputs input:focus { border-color:var(--accent); }
+  .set-inputs input::placeholder { color:var(--muted); }
+  .set-inputs span { color:var(--muted); font-size:12px; }
+
+  /* Stats overview */
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:32px; }
+  .stat-card { background:var(--card); border:1px solid var(--border); padding:20px; border-radius:2px; }
+  .stat-value { font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--accent); line-height:1; }
+  .stat-label { font-size:11px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin-top:4px; }
+
+  /* Chart section */
+  .chart-section { background:var(--card); border:1px solid var(--border); border-radius:2px; padding:24px; margin-bottom:28px; }
+  .chart-section h3 { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:2px; margin-bottom:6px; }
+  .chart-section p { font-size:12px; color:var(--muted); margin-bottom:20px; }
+  .chart-select { background:var(--surface); border:1px solid var(--border); color:var(--text); padding:6px 12px; font-family:'DM Sans',sans-serif; font-size:12px; border-radius:2px; margin-bottom:16px; outline:none; }
+  .chart-wrap { position:relative; height:240px; }
+
+  /* History log */
+  .history-entry { background:var(--card); border:1px solid var(--border); border-radius:2px; margin-bottom:8px; }
+  .history-entry-header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  .history-date { font-weight:600; font-size:14px; }
+  .history-day-label { font-size:11px; color:var(--muted); }
+  .history-summary { font-size:12px; color:var(--accent); }
+  .history-entry-body { padding:0 16px 12px; border-top:1px solid var(--border); display:none; font-size:13px; }
+  .history-entry.open .history-entry-body { display:block; }
+  .history-ex { padding:8px 0; border-bottom:1px solid var(--border); }
+  .history-ex:last-child { border-bottom:none; }
+  .history-ex-name { font-weight:600; margin-bottom:4px; }
+  .history-set-row { color:var(--muted); font-size:12px; }
+
+  .empty-state { text-align:center; padding:60px 20px; color:var(--muted); }
+  .empty-state .big { font-family:'Bebas Neue',sans-serif; font-size:48px; color:var(--border); margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="container">
+
+  <header>
+    <div class="tag">4 Günlük A/B Split</div>
+    <h1>TAM KAS<br><span>PROGRAMI</span></h1>
+    <p class="subtitle">Her kas başını kapsayan haftalık rotasyon sistemi</p>
+  </header>
+
+  <!-- NAV -->
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showPage('program')">📋 Program</div>
+    <div class="nav-tab" onclick="showPage('tracker')">📝 Antrenman Kaydet</div>
+    <div class="nav-tab" onclick="showPage('progress')">📈 İlerleme & Geçmiş</div>
+  </div>
+
+  <!-- =================== PROGRAM PAGE =================== -->
+  <div class="page active" id="page-program">
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-a"></div> A Haftası (1. & 3. Hafta)</div>
+      <div class="legend-item"><div class="legend-dot dot-b"></div> B Haftası (2. & 4. Hafta)</div>
+      <div class="legend-item"><div class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div> Hareket adına tıkla → YouTube</div>
+    </div>
+
+    <!-- OMUZ -->
+    <div class="muscle-section open">
+      <div class="muscle-header" onclick="toggle(this)">
+        <div class="muscle-icon">💪</div>
+        <div><div class="muscle-title">OMUZ</div><div class="muscle-meta">Deltoid — 4 Baş</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="muscle-body">
+        <div class="yt-hint"><span>▶</span> Hareket adına tıklayarak YouTube'da nasıl yapıldığını izleyebilirsin</div>
+        <div class="sub-muscles">
+          <div class="sub-tag"><strong>Ön Deltoid</strong> — Pressing, front raise</div>
+          <div class="sub-tag"><strong>Yan Deltoid</strong> — Lateral raise, upright row</div>
+          <div class="sub-tag"><strong>Arka Deltoid</strong> — Reverse fly, face pull</div>
+          <div class="sub-tag"><strong>Rotator Cuff</strong> — İç/dış rotasyon</div>
+        </div>
+        <div class="weeks">
+          <div class="week-block week-a">
+            <div class="week-label">⬤ A Haftası — Güç Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Overhead+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Barbell Overhead Press</a></div><div class="ex-target">Ön + Yan Deltoid</div></div><div class="ex-sets">4 set</div><div class="ex-reps">6-8</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Dumbbell+Lateral+Raise+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Dumbbell Lateral Raise</a></div><div class="ex-target">Yan Deltoid</div></div><div class="ex-sets">4 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Bent+Over+Rear+Delt+Raise+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Bent-Over Rear Delt Raise</a></div><div class="ex-target">Arka Deltoid</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Cable+External+Rotation+rotator+cuff+exercise+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Cable External Rotation</a></div><div class="ex-target">Rotator Cuff</div></div><div class="ex-sets">2 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+          <div class="week-block week-b">
+            <div class="week-label">⬤ B Haftası — Hacim Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Arnold+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Arnold Press</a></div><div class="ex-target">Ön + Yan + Arka Deltoid</div></div><div class="ex-sets">4 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Cable+Lateral+Raise+shoulder+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Cable Lateral Raise</a></div><div class="ex-target">Yan Deltoid</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Face+Pull+cable+rear+delt+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Face Pull (kablo)</a></div><div class="ex-target">Arka Deltoid + Rotator Cuff</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Upright+Row+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Barbell Upright Row</a></div><div class="ex-target">Yan Deltoid + Trapez üst</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box"><p><strong>İpucu:</strong> Arka deltoid çoğu kişide en zayıf kalır. Face pull ve reverse fly'ı asla atlamayın.</p></div>
+      </div>
+    </div>
+
+    <!-- GÖĞÜS -->
+    <div class="muscle-section">
+      <div class="muscle-header" onclick="toggle(this)">
+        <div class="muscle-icon">🏋️</div>
+        <div><div class="muscle-title">GÖĞÜS</div><div class="muscle-meta">Pectoralis Major & Minor — 3 Bölge</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="muscle-body">
+        <div class="yt-hint"><span>▶</span> Hareket adına tıklayarak YouTube'da nasıl yapıldığını izleyebilirsin</div>
+        <div class="sub-muscles">
+          <div class="sub-tag"><strong>Üst Göğüs</strong> — İncline hareketler</div>
+          <div class="sub-tag"><strong>Orta Göğüs</strong> — Flat bench, fly</div>
+          <div class="sub-tag"><strong>Alt Göğüs</strong> — Decline, dips</div>
+          <div class="sub-tag"><strong>Pec Minor</strong> — Derinlik kası</div>
+        </div>
+        <div class="weeks">
+          <div class="week-block week-a">
+            <div class="week-label">⬤ A Haftası — Güç Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Flat+Barbell+Bench+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Flat Barbell Bench Press</a></div><div class="ex-target">Orta Göğüs</div></div><div class="ex-sets">4 set</div><div class="ex-reps">5-8</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Incline+Dumbbell+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Incline Dumbbell Press</a></div><div class="ex-target">Üst Göğüs</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Decline+Barbell+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Decline Barbell Press</a></div><div class="ex-target">Alt Göğüs</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Cable+Fly+chest+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Cable Fly (orta)</a></div><div class="ex-target">İç Göğüs + Pec Minor</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+            </div>
+          </div>
+          <div class="week-block week-b">
+            <div class="week-label">⬤ B Haftası — Hacim Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Incline+Barbell+Press+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Incline Barbell Press</a></div><div class="ex-target">Üst Göğüs (ağırlıklı)</div></div><div class="ex-sets">4 set</div><div class="ex-reps">8-10</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Flat+Dumbbell+Fly+chest+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Flat Dumbbell Fly</a></div><div class="ex-target">Orta Göğüs stretch</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Chest+Dips+lower+chest+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Chest Dips</a></div><div class="ex-target">Alt Göğüs + Triceps</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=High+Cable+Fly+lower+chest+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>High Cable Fly</a></div><div class="ex-target">Alt Göğüs kasılması</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box"><p><strong>İpucu:</strong> Üst göğüs çoğu kişide geri kalır. Fly hareketlerinde tam stretch yapmaya özen gösterin.</p></div>
+      </div>
+    </div>
+
+    <!-- SIRT -->
+    <div class="muscle-section">
+      <div class="muscle-header" onclick="toggle(this)">
+        <div class="muscle-icon">🔱</div>
+        <div><div class="muscle-title">SIRT</div><div class="muscle-meta">Latissimus, Trapez, Rhomboid, Erector — 5+ Kas</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="muscle-body">
+        <div class="yt-hint"><span>▶</span> Hareket adına tıklayarak YouTube'da nasıl yapıldığını izleyebilirsin</div>
+        <div class="sub-muscles">
+          <div class="sub-tag"><strong>Latissimus Dorsi</strong> — V şekli</div>
+          <div class="sub-tag"><strong>Trapez Üst</strong> — Shrug</div>
+          <div class="sub-tag"><strong>Trapez Orta/Alt</strong> — Row</div>
+          <div class="sub-tag"><strong>Rhomboid</strong> — Kürek çekme</div>
+          <div class="sub-tag"><strong>Erector Spinae</strong> — Deadlift</div>
+          <div class="sub-tag"><strong>Teres Major/Minor</strong> — Pull-up</div>
+        </div>
+        <div class="weeks">
+          <div class="week-block week-a">
+            <div class="week-label">⬤ A Haftası — Güç Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Conventional+Deadlift+how+to+form+tutorial+beginners" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Conventional Deadlift</a></div><div class="ex-target">Erector + Lat + Tüm Sırt</div></div><div class="ex-sets">4 set</div><div class="ex-reps">4-6</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Weighted+Pull+Up+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Weighted Pull-Up</a></div><div class="ex-target">Lat + Teres</div></div><div class="ex-sets">4 set</div><div class="ex-reps">6-10</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Bent+Over+Row+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Barbell Bent-Over Row</a></div><div class="ex-target">Orta Sırt + Rhomboid</div></div><div class="ex-sets">4 set</div><div class="ex-reps">8-10</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Dumbbell+Shrug+trapezius+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Dumbbell Shrug</a></div><div class="ex-target">Üst Trapez</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+            </div>
+          </div>
+          <div class="week-block week-b">
+            <div class="week-label">⬤ B Haftası — Hacim Odaklı</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Lat+Pulldown+wide+grip+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Lat Pulldown (geniş tutuş)</a></div><div class="ex-target">Latissimus Dorsi</div></div><div class="ex-sets">4 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Seated+Cable+Row+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Seated Cable Row</a></div><div class="ex-target">Orta Sırt + Rhomboid</div></div><div class="ex-sets">4 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Single+Arm+Dumbbell+Row+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Single-Arm Dumbbell Row</a></div><div class="ex-target">Lat + Teres</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Hyperextension+back+extension+erector+spinae+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Hyperextension</a></div><div class="ex-target">Erector Spinae</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Cable+Pullover+lat+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Cable Pullover</a></div><div class="ex-target">Alt Lat + Teres</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box"><p><strong>İpucu:</strong> Deadlift'te nötral bel ve bar vücuda yakın. Rhomboid için kürek kemiklerini sıkıştırmayı hissedin.</p></div>
+      </div>
+    </div>
+
+    <!-- KOL -->
+    <div class="muscle-section">
+      <div class="muscle-header" onclick="toggle(this)">
+        <div class="muscle-icon">⚡</div>
+        <div><div class="muscle-title">KOL</div><div class="muscle-meta">Biceps, Triceps, Önkol — 9+ Kas Başı</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="muscle-body">
+        <div class="yt-hint"><span>▶</span> Hareket adına tıklayarak YouTube'da nasıl yapıldığını izleyebilirsin</div>
+        <div class="sub-muscles">
+          <div class="sub-tag"><strong>Biceps Uzun Baş</strong></div><div class="sub-tag"><strong>Biceps Kısa Baş</strong></div>
+          <div class="sub-tag"><strong>Brachialis</strong></div><div class="sub-tag"><strong>Triceps Uzun Baş</strong></div>
+          <div class="sub-tag"><strong>Triceps Lateral Baş</strong></div><div class="sub-tag"><strong>Triceps Medial Baş</strong></div>
+          <div class="sub-tag"><strong>Önkol Flexör</strong></div><div class="sub-tag"><strong>Önkol Ekstansör</strong></div>
+        </div>
+        <div class="weeks">
+          <div class="week-block week-a">
+            <div class="week-label">⬤ A Haftası</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Curl+biceps+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Barbell Curl</a></div><div class="ex-target">Biceps Kısa + Uzun Baş</div></div><div class="ex-sets">4 set</div><div class="ex-reps">8-10</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Incline+Dumbbell+Curl+biceps+long+head+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Incline Dumbbell Curl</a></div><div class="ex-target">Biceps Uzun Baş (stretch)</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Hammer+Curl+brachialis+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Hammer Curl</a></div><div class="ex-target">Brachialis + Önkol</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Close+Grip+Bench+Press+triceps+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Close-Grip Bench Press</a></div><div class="ex-target">Triceps Lateral + Medial</div></div><div class="ex-sets">4 set</div><div class="ex-reps">8-10</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Overhead+Triceps+Extension+dumbbell+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Overhead Triceps Extension</a></div><div class="ex-target">Triceps Uzun Baş</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Wrist+Curl+barbell+forearm+flexor+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Wrist Curl (barbell)</a></div><div class="ex-target">Önkol Flexör</div></div><div class="ex-sets">2 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+          <div class="week-block week-b">
+            <div class="week-label">⬤ B Haftası</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Preacher+Curl+EZ+Bar+biceps+short+head+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Preacher Curl (EZ Bar)</a></div><div class="ex-target">Biceps Kısa Baş</div></div><div class="ex-sets">4 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Cable+Curl+biceps+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Cable Curl</a></div><div class="ex-target">Tüm Biceps</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Reverse+Curl+brachialis+forearm+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Reverse Curl</a></div><div class="ex-target">Brachialis + Ekstansör</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Triceps+Rope+Pushdown+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Triceps Rope Pushdown</a></div><div class="ex-target">Triceps Lateral Baş</div></div><div class="ex-sets">4 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Skull+Crusher+EZ+Bar+triceps+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Skull Crusher (EZ Bar)</a></div><div class="ex-target">Uzun + Medial Baş</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Reverse+Wrist+Curl+forearm+extensor+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Reverse Wrist Curl</a></div><div class="ex-target">Önkol Ekstansör</div></div><div class="ex-sets">2 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box"><p><strong>İpucu:</strong> Brachialis (hammer curl) büyüyünce biceps daha "yüksek" ve kabarık görünür.</p></div>
+      </div>
+    </div>
+
+    <!-- BACAK -->
+    <div class="muscle-section">
+      <div class="muscle-header" onclick="toggle(this)">
+        <div class="muscle-icon">🦵</div>
+        <div><div class="muscle-title">BACAK</div><div class="muscle-meta">Quadriceps, Hamstring, Glute, Baldır — 12+ Kas</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="muscle-body">
+        <div class="yt-hint"><span>▶</span> Hareket adına tıklayarak YouTube'da nasıl yapıldığını izleyebilirsin</div>
+        <div class="sub-muscles">
+          <div class="sub-tag"><strong>Quadriceps (4 baş)</strong></div><div class="sub-tag"><strong>Hamstring (3 baş)</strong></div>
+          <div class="sub-tag"><strong>Gluteus Maximus</strong></div><div class="sub-tag"><strong>Gluteus Medius/Min.</strong></div>
+          <div class="sub-tag"><strong>Gastrocnemius</strong></div><div class="sub-tag"><strong>Soleus</strong></div>
+          <div class="sub-tag"><strong>Adduktörler</strong></div>
+        </div>
+        <div class="weeks">
+          <div class="week-block week-a">
+            <div class="week-label">⬤ A Haftası — Quad Dominant</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Back+Squat+how+to+form+tutorial+beginners" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Barbell Back Squat</a></div><div class="ex-target">Quadriceps + Glute Max</div></div><div class="ex-sets">4 set</div><div class="ex-reps">5-8</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Leg+Press+machine+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Leg Press</a></div><div class="ex-target">Quadriceps (4 baş)</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Romanian+Deadlift+hamstring+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Romanian Deadlift</a></div><div class="ex-target">Hamstring + Glute</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Leg+Extension+machine+quadriceps+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Leg Extension</a></div><div class="ex-target">Rectus Femoris</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Standing+Calf+Raise+gastrocnemius+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Standing Calf Raise</a></div><div class="ex-target">Gastrocnemius</div></div><div class="ex-sets">4 set</div><div class="ex-reps">15-20</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Adductor+machine+inner+thigh+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Adductor Makinesi</a></div><div class="ex-target">İç Bacak Adduktör</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+          <div class="week-block week-b">
+            <div class="week-label">⬤ B Haftası — Posterior Chain</div>
+            <div class="exercises-grid">
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Barbell+Hip+Thrust+glute+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Hip Thrust (Barbell)</a></div><div class="ex-target">Gluteus Maximus</div></div><div class="ex-sets">4 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Bulgarian+Split+Squat+how+to+form+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Bulgarian Split Squat</a></div><div class="ex-target">Quad + Glute Med</div></div><div class="ex-sets">3 set</div><div class="ex-reps">10-12</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Lying+Leg+Curl+hamstring+machine+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Lying Leg Curl</a></div><div class="ex-target">Hamstring (3 baş)</div></div><div class="ex-sets">4 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Sumo+Squat+dumbbell+inner+thigh+adductor+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Sumo Squat (dumbbell)</a></div><div class="ex-target">İç Quad + Adduktör</div></div><div class="ex-sets">3 set</div><div class="ex-reps">12-15</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Abductor+machine+glute+medius+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Abductor Makinesi</a></div><div class="ex-target">Gluteus Medius/Min.</div></div><div class="ex-sets">3 set</div><div class="ex-reps">15-20</div></div>
+              <div class="exercise-row"><div><div class="ex-name"><a class="ex-link" href="https://www.youtube.com/results?search_query=Seated+Calf+Raise+soleus+how+to+tutorial" target="_blank"><span class="yt-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Seated Calf Raise</a></div><div class="ex-target">Soleus</div></div><div class="ex-sets">4 set</div><div class="ex-reps">15-20</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box"><p><strong>İpucu:</strong> Hip thrust en etkili glute egzersizidir. Baldır için tam hareket açıklığı şart.</p></div>
+      </div>
+    </div>
+
+    <div class="schedule">
+      <div class="schedule-header"><h2>HAFTALIK PROGRAM DÜZENI</h2><div class="muscle-meta" style="margin-top:6px">4 Gün — Push / Pull / Legs / Upper</div></div>
+      <div class="schedule-grid">
+        <div class="day-card"><div class="day-name">Gün 1</div><div class="day-muscle">PUSH</div><div class="day-sub">Göğüs · Omuz · Triceps</div></div>
+        <div class="day-card"><div class="day-name">Gün 2</div><div class="day-muscle">PULL</div><div class="day-sub">Sırt · Biceps · Önkol</div></div>
+        <div class="day-card day-rest"><div class="day-name">Gün 3</div><div class="day-muscle">DİNLENME</div><div class="day-sub">veya hafif cardio</div></div>
+        <div class="day-card"><div class="day-name">Gün 4</div><div class="day-muscle">LEGS</div><div class="day-sub">Bacak · Kalça · Baldır</div></div>
+      </div>
+      <div class="schedule-grid" style="margin-top:1px">
+        <div class="day-card"><div class="day-name">Gün 5</div><div class="day-muscle">UPPER</div><div class="day-sub">Göğüs · Sırt · Omuz hafif</div></div>
+        <div class="day-card day-rest"><div class="day-name">Gün 6</div><div class="day-muscle">DİNLENME</div><div class="day-sub">Aktif toparlanma</div></div>
+        <div class="day-card day-rest"><div class="day-name">Gün 7</div><div class="day-muscle">DİNLENME</div><div class="day-sub">Tam dinlenme</div></div>
+        <div class="day-card" style="background:rgba(232,255,0,0.05);border:1px solid rgba(232,255,0,0.2)"><div class="day-name" style="color:var(--accent)">Her Gün Sonrası</div><div class="day-muscle" style="font-size:16px">CARDIO</div><div class="day-sub">20 dk koşu bandı</div></div>
+      </div>
+    </div>
+    <footer><p>A/B Rotasyonu: Tek hafta yeşil · Çift hafta turuncu</p></footer>
+  </div>
+
+  <!-- =================== TRACKER PAGE =================== -->
+  <div class="page" id="page-tracker">
+    <div class="tracker-header">
+      <h2>ANTRENMAN <span>KAYDET</span></h2>
+      <p>Bugünkü antrenmanını seç ve her egzersiz için ağırlık + tekrar gir</p>
+    </div>
+
+    <div class="session-bar">
+      <label>Tarih</label>
+      <input type="date" id="sessionDate">
+      <label>Antrenman</label>
+      <select id="daySelect" onchange="renderLogCards()">
+        <option value="push">GÜN 1 — PUSH (Göğüs, Omuz, Triceps)</option>
+        <option value="pull">GÜN 2 — PULL (Sırt, Biceps)</option>
+        <option value="legs">GÜN 4 — LEGS (Bacak, Kalça)</option>
+        <option value="upper">GÜN 5 — UPPER (Üst Vücut)</option>
+      </select>
+      <label>Hafta</label>
+      <select id="weekSelect" onchange="renderLogCards()">
+        <option value="A">A Haftası</option>
+        <option value="B">B Haftası</option>
+      </select>
+    </div>
+
+    <div id="logCards"></div>
+
+    <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">
+      <button class="btn btn-accent" onclick="saveSession()">💾 Antrenmanı Kaydet</button>
+      <button class="btn btn-ghost" onclick="clearForm()">🗑 Temizle</button>
+    </div>
+    <div id="saveMsg" style="margin-top:12px;font-size:13px;color:var(--accent);display:none">✅ Antrenman kaydedildi!</div>
+  </div>
+
+  <!-- =================== PROGRESS PAGE =================== -->
+  <div class="page" id="page-progress">
+    <div class="tracker-header">
+      <h2>İLERLEME <span>& GEÇMİŞ</span></h2>
+      <p>Kaydettiğin antrenmanlar ve gelişim grafiği</p>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div class="chart-section">
+      <h3>EGZERSİZ İLERLEMESİ</h3>
+      <p>Seçilen egzersizin zaman içindeki en yüksek ağırlığı</p>
+      <select class="chart-select" id="chartExSelect" onchange="renderChart()"></select>
+      <div class="chart-wrap"><canvas id="progressChart"></canvas></div>
+    </div>
+
+    <div class="log-section-title">ANTRENMAN GEÇMİŞİ</div>
+    <div id="historyList"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ======= DATA =======
+const EXERCISES = {
+  push: {
+    A: ['Barbell Overhead Press','Dumbbell Lateral Raise','Bent-Over Rear Delt Raise','Cable External Rotation','Flat Barbell Bench Press','Incline Dumbbell Press','Decline Barbell Press','Cable Fly'],
+    B: ['Arnold Press','Cable Lateral Raise','Face Pull','Barbell Upright Row','Incline Barbell Press','Flat Dumbbell Fly','Chest Dips','High Cable Fly']
+  },
+  pull: {
+    A: ['Conventional Deadlift','Weighted Pull-Up','Barbell Bent-Over Row','Dumbbell Shrug','Barbell Curl','Incline Dumbbell Curl','Hammer Curl','Wrist Curl'],
+    B: ['Lat Pulldown','Seated Cable Row','Single-Arm Dumbbell Row','Hyperextension','Cable Pullover','Preacher Curl','Cable Curl','Reverse Curl','Reverse Wrist Curl']
+  },
+  legs: {
+    A: ['Barbell Back Squat','Leg Press','Romanian Deadlift','Leg Extension','Standing Calf Raise','Adductor Makinesi'],
+    B: ['Hip Thrust','Bulgarian Split Squat','Lying Leg Curl','Sumo Squat','Abductor Makinesi','Seated Calf Raise']
+  },
+  upper: {
+    A: ['Incline Barbell Press','Seated Cable Row','Dumbbell Lateral Raise','Face Pull','Barbell Curl','Triceps Rope Pushdown'],
+    B: ['Flat Barbell Bench Press','Barbell Bent-Over Row','Arnold Press','Cable Fly','Hammer Curl','Overhead Triceps Extension']
+  }
+};
+
+const DAY_LABELS = { push:'PUSH', pull:'PULL', legs:'LEGS', upper:'UPPER' };
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem('fitnessSessions') || '[]'); } catch(e) { return []; }
+}
+function saveData(d) { localStorage.setItem('fitnessSessions', JSON.stringify(d)); }
+
+// ======= PROGRAM TOGGLE =======
+function toggle(h) { h.parentElement.classList.toggle('open'); }
+
+// ======= NAV =======
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(p==='progress') renderProgress();
+}
+
+// ======= TRACKER =======
+function renderLogCards() {
+  const day = document.getElementById('daySelect').value;
+  const week = document.getElementById('weekSelect').value;
+  const exList = EXERCISES[day][week];
+  const container = document.getElementById('logCards');
+  container.innerHTML = '';
+
+  exList.forEach((ex, i) => {
+    const card = document.createElement('div');
+    card.className = 'log-card';
+    card.innerHTML = `
+      <div class="log-card-header" onclick="this.parentElement.classList.toggle('open')">
+        <div>
+          <div class="log-ex-name">${ex}</div>
+          <div class="log-ex-meta">Setleri girmek için aç</div>
+        </div>
+        <span style="color:var(--muted)">▼</span>
+      </div>
+      <div class="log-card-body">
+        <table class="sets-table">
+          <thead><tr><th>Set</th><th>Ağırlık (kg)</th><th>Tekrar</th><th>Notlar</th></tr></thead>
+          <tbody id="sets-${i}"></tbody>
+        </table>
+        <div class="set-inputs">
+          <input type="number" id="w-${i}" placeholder="kg" min="0" step="0.5">
+          <span>×</span>
+          <input type="number" id="r-${i}" placeholder="tekrar" min="1">
+          <button class="btn btn-accent" onclick="addSet(${i},'${ex.replace(/'/g,"\\'")}')">+ Set Ekle</button>
+        </div>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function addSet(idx, exName) {
+  const w = document.getElementById('w-'+idx).value;
+  const r = document.getElementById('r-'+idx).value;
+  if(!w || !r) return;
+  const tbody = document.getElementById('sets-'+idx);
+  const row = document.createElement('tr');
+  const setNum = tbody.rows.length + 1;
+  row.innerHTML = `<td>${setNum}</td><td><strong>${w} kg</strong></td><td>${r} tekrar</td><td><button onclick="this.closest('tr').remove()" style="background:none;border:none;color:#cc4444;cursor:pointer;font-size:16px">×</button></td>`;
+  row.dataset.w = w; row.dataset.r = r;
+  tbody.appendChild(row);
+  document.getElementById('w-'+idx).value = '';
+  document.getElementById('r-'+idx).value = '';
+  // Open the card
+  document.getElementById('sets-'+idx).closest('.log-card').classList.add('open');
+}
+
+function saveSession() {
+  const day = document.getElementById('daySelect').value;
+  const week = document.getElementById('weekSelect').value;
+  const date = document.getElementById('sessionDate').value || new Date().toISOString().split('T')[0];
+  const exList = EXERCISES[day][week];
+  const exercises = [];
+
+  exList.forEach((ex, i) => {
+    const tbody = document.getElementById('sets-'+i);
+    if(!tbody) return;
+    const sets = [];
+    Array.from(tbody.rows).forEach(row => {
+      sets.push({ w: parseFloat(row.dataset.w), r: parseInt(row.dataset.r) });
+    });
+    if(sets.length > 0) exercises.push({ name: ex, sets });
+  });
+
+  if(exercises.length === 0) { alert('En az bir set kaydet!'); return; }
+
+  const data = getData();
+  data.push({ date, day, week, exercises, id: Date.now() });
+  saveData(data);
+
+  document.getElementById('saveMsg').style.display = 'block';
+  setTimeout(() => document.getElementById('saveMsg').style.display = 'none', 3000);
+}
+
+function clearForm() {
+  document.querySelectorAll('#logCards tbody').forEach(tb => tb.innerHTML = '');
+}
+
+// ======= PROGRESS =======
+let chartInstance = null;
+
+function renderProgress() {
+  const data = getData();
+  // Stats
+  const totalSessions = data.length;
+  const totalSets = data.reduce((a,s) => a + s.exercises.reduce((b,e) => b + e.sets.length, 0), 0);
+  const allExercises = new Set(data.flatMap(s => s.exercises.map(e => e.name)));
+  const maxWeight = data.reduce((max, s) => {
+    s.exercises.forEach(e => e.sets.forEach(set => { if(set.w > max) max = set.w; }));
+    return max;
+  }, 0);
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="stat-value">${totalSessions}</div><div class="stat-label">Toplam Antrenman</div></div>
+    <div class="stat-card"><div class="stat-value">${totalSets}</div><div class="stat-label">Toplam Set</div></div>
+    <div class="stat-card"><div class="stat-value">${allExercises.size}</div><div class="stat-label">Farklı Egzersiz</div></div>
+    <div class="stat-card"><div class="stat-value">${maxWeight}<span style="font-size:18px">kg</span></div><div class="stat-label">En Yüksek Ağırlık</div></div>
+  `;
+
+  // Chart exercise selector
+  const sel = document.getElementById('chartExSelect');
+  const currentVal = sel.value;
+  sel.innerHTML = '';
+  allExercises.forEach(ex => {
+    const o = document.createElement('option');
+    o.value = ex; o.textContent = ex;
+    if(ex === currentVal) o.selected = true;
+    sel.appendChild(o);
+  });
+  renderChart();
+
+  // History
+  const histEl = document.getElementById('historyList');
+  if(data.length === 0) {
+    histEl.innerHTML = '<div class="empty-state"><div class="big">0</div><p>Henüz antrenman kaydedilmedi.<br>Antrenman Kaydet sekmesinden başla!</p></div>';
+    return;
+  }
+  const sorted = [...data].sort((a,b) => new Date(b.date) - new Date(a.date));
+  histEl.innerHTML = sorted.map(s => {
+    const totalSetsCount = s.exercises.reduce((a,e) => a + e.sets.length, 0);
+    const exRows = s.exercises.map(e => {
+      const bestSet = e.sets.reduce((best, set) => set.w > best.w ? set : best, e.sets[0]);
+      const setDetails = e.sets.map((set,i) => `Set ${i+1}: ${set.w}kg × ${set.r} tekrar`).join(' &nbsp;|&nbsp; ');
+      return `<div class="history-ex"><div class="history-ex-name">${e.name} <span style="color:var(--accent);font-size:11px">En iyi: ${bestSet.w}kg × ${bestSet.r}</span></div><div class="history-set-row">${setDetails}</div></div>`;
+    }).join('');
+    return `
+      <div class="history-entry">
+        <div class="history-entry-header" onclick="this.parentElement.classList.toggle('open')">
+          <div><div class="history-date">${formatDate(s.date)}</div><div class="history-day-label">${DAY_LABELS[s.day]} — ${s.week} Haftası · ${s.exercises.length} egzersiz · ${totalSetsCount} set</div></div>
+          <div class="history-summary">▼</div>
+        </div>
+        <div class="history-entry-body">${exRows}
+          <button class="btn btn-danger" style="margin-top:12px;font-size:11px" onclick="deleteSession(${s.id})">🗑 Bu Antrenmanı Sil</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderChart() {
+  const ex = document.getElementById('chartExSelect').value;
+  if(!ex) return;
+  const data = getData();
+  const points = [];
+  data.forEach(s => {
+    s.exercises.forEach(e => {
+      if(e.name === ex) {
+        const best = e.sets.reduce((b,set) => set.w > b ? set.w : b, 0);
+        points.push({ date: s.date, w: best });
+      }
+    });
+  });
+  points.sort((a,b) => new Date(a.date) - new Date(b.date));
+
+  if(chartInstance) chartInstance.destroy();
+  const ctx = document.getElementById('progressChart').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: points.map(p => formatDate(p.date)),
+      datasets: [{
+        label: 'En yüksek ağırlık (kg)',
+        data: points.map(p => p.w),
+        borderColor: '#e8ff00',
+        backgroundColor: 'rgba(232,255,0,0.08)',
+        pointBackgroundColor: '#e8ff00',
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#666', font: { family: 'DM Sans' } } } },
+      scales: {
+        x: { ticks: { color: '#666' }, grid: { color: '#222' } },
+        y: { ticks: { color: '#666', callback: v => v+'kg' }, grid: { color: '#222' }, beginAtZero: false }
+      }
+    }
+  });
+}
+
+function deleteSession(id) {
+  if(!confirm('Bu antrenmanı silmek istediğinden emin misin?')) return;
+  const data = getData().filter(s => s.id !== id);
+  saveData(data);
+  renderProgress();
+}
+
+function formatDate(d) {
+  const [y,m,day] = d.split('-');
+  const months = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  return `${parseInt(day)} ${months[parseInt(m)-1]} ${y}`;
+}
+
+// ======= INIT =======
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('sessionDate').value = today;
+  renderLogCards();
+});
+</script>
+</body>
+</html>
